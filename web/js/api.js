@@ -3,20 +3,9 @@
  * Works both when served by FastAPI directly and cross-origin if needed.
  */
 (function (global) {
-  // Ganti URL di bawah ini dengan URL Web Service Render Anda setelah deploy
-  const RENDER_API_URL = "https://spk-risiko-jatuh-api.onrender.com";
-
-  const isLocalHost =
-    window.location.hostname === "127.0.0.1" ||
-    window.location.hostname === "localhost";
-
   const API_BASE =
     global.SPK_API_BASE ||
-    (window.location.protocol === "file:"
-      ? "http://127.0.0.1:8000"
-      : isLocalHost
-        ? ""
-        : RENDER_API_URL);
+    (window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "");
 
   async function requestJson(path, options = {}) {
     const response = await fetch(`${API_BASE}${path}`, {

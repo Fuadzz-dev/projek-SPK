@@ -1,0 +1,7 @@
+training/
+Artikel SPK.docx
+DATA_KUANTITATIF_ACAK_10fitur.csv
+Dockerfile
+prd.md
+__pycache__/
+*.pyc
