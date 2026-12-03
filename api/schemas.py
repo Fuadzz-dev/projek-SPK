@@ -79,6 +79,8 @@ class CriterionBreakdown(BaseModel):
     type: str
     unit: str
     raw_value: float
+    scale_min: float
+    scale_max: float
     scaled_value: float
     weight: float
     exponent: float

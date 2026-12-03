@@ -94,6 +94,8 @@ class ScoringEngine:
                     "type": crit["type"],
                     "unit": crit["unit"],
                     "raw_value": raw,
+                    "scale_min": x_min,
+                    "scale_max": x_max,
                     "scaled_value": round(scaled, 4),
                     "weight": round(weight, 4),
                     "exponent": round(exponent, 4),

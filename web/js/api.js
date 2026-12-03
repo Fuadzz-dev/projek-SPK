@@ -4,8 +4,7 @@
  */
 (function (global) {
   const API_BASE =
-    global.SPK_API_BASE ||
-    (window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "");
+    window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
 
   async function requestJson(path, options = {}) {
     const response = await fetch(`${API_BASE}${path}`, {

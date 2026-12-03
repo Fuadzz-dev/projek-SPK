@@ -20,7 +20,6 @@
         <a href="index.html" class="nav-pill active">Perhitungan</a>
         <a href="data.html" class="nav-pill">Data Lengkap</a>
         <a href="wp-rf.html" class="nav-pill">WP &amp; Random Forest</a>
-        <a href="about.html" class="nav-pill">Metodologi</a>
       </div>
     </nav>
 
@@ -142,31 +141,39 @@
             </h3>
             <div id="top-factors-list" class="factor-list"></div>
           </div>
-
-          <div>
-            <h3 style="margin: 0 0 10px; font-size: 1rem; font-weight: 800;">
-              Rincian Skala (1–5) &amp; Kontribusi Kriteria
-            </h3>
-            <div class="table-wrap">
-              <table class="clay-table">
-                <thead>
-                  <tr>
-                    <th>Kode</th>
-                    <th>Kriteria</th>
-                    <th>Jenis</th>
-                    <th>Nilai</th>
-                    <th>Skala (1–5)</th>
-                    <th>Bobot (w<sub>j</sub>)</th>
-                    <th>Faktor WP</th>
-                  </tr>
-                </thead>
-                <tbody id="breakdown-tbody"></tbody>
-              </table>
-            </div>
-          </div>
         </div>
       </section>
     </div>
+
+    <!-- Bagian bawah selebar halaman: tabel rincian + cara perhitungan -->
+    <section id="calc-section" class="clay-card hidden" style="margin-top: 20px;">
+      <h2 class="card-title" style="margin-bottom: 14px;">Rincian Perhitungan</h2>
+
+      <h3 style="margin: 0 0 10px; font-size: 1rem; font-weight: 800;">
+        Rincian Skala (1–5) &amp; Kontribusi Kriteria
+      </h3>
+      <div class="table-wrap">
+        <table class="clay-table">
+          <thead>
+            <tr>
+              <th>Kode</th>
+              <th>Kriteria</th>
+              <th>Jenis</th>
+              <th>Nilai</th>
+              <th>Skala (1–5)</th>
+              <th>Bobot (w<sub>j</sub>)</th>
+              <th>Faktor WP</th>
+            </tr>
+          </thead>
+          <tbody id="breakdown-tbody"></tbody>
+        </table>
+      </div>
+
+      <h3 style="margin: 24px 0 10px; font-size: 1rem; font-weight: 800;">
+        Cara Perhitungan Hasil Skrining
+      </h3>
+      <div id="calc-steps" style="font-size: 0.9rem; line-height: 1.6;"></div>
+    </section>
   </div>
 
   <script src="js/api.js"></script>
@@ -195,6 +202,8 @@
       const smaxNote = document.getElementById("smax-note");
       const topFactorsList = document.getElementById("top-factors-list");
       const breakdownTbody = document.getElementById("breakdown-tbody");
+      const calcSteps = document.getElementById("calc-steps");
+      const calcSection = document.getElementById("calc-section");
 
       let presets = window.SpkValidate.DEFAULT_PRESETS;
 
@@ -303,6 +312,67 @@
         return `${icon} <span>${category}</span>`;
       }
 
+      function fmtNum(num) {
+        return String(Number(num)).replace(".", ",");
+      }
+
+      function renderCalculation(data) {
+        const th = 'style="text-align:left;padding:6px 8px;"';
+        const td = 'style="padding:6px 8px;white-space:nowrap;"';
+        let rows1 = "";
+        let rows2 = "";
+        for (const r of data.breakdown) {
+          const unclamped = 1 + (4 * (r.raw_value - r.scale_min)) / (r.scale_max - r.scale_min);
+          const clamped = unclamped < 1 || unclamped > 5;
+          rows1 += `<tr>
+            <td ${td}><span class="code-chip">${r.code}</span></td>
+            <td ${td}>1 + 4 &times; (${fmtNum(r.raw_value)} &minus; ${fmtNum(r.scale_min)}) / (${fmtNum(r.scale_max)} &minus; ${fmtNum(r.scale_min)})</td>
+            <td ${td}><strong>${fmtId(r.scaled_value, 4)}</strong>${clamped ? " (dibatasi 1&ndash;5)" : ""}</td>
+          </tr>`;
+          const expSign = r.exponent < 0 ? "&minus;" : "+";
+          rows2 += `<tr>
+            <td ${td}><span class="code-chip">${r.code}</span></td>
+            <td ${td}>${r.type}</td>
+            <td ${td}>${fmtId(r.scaled_value, 4)}<sup>${expSign}${fmtId(r.weight, 4)}</sup></td>
+            <td ${td}><strong>${fmtId(r.wp_factor, 4)}</strong></td>
+          </tr>`;
+        }
+        const sProduct = data.breakdown.map((r) => fmtId(r.wp_factor, 4)).join(" &times; ");
+        const wpHigh = data.wp_category === "Risiko Tinggi";
+        const rfHigh = data.rf_category === "Risiko Tinggi";
+
+        calcSteps.innerHTML = `
+          <h4 style="margin:0 0 4px;">Langkah 1 &ndash; Ubah nilai ke skala 1&ndash;5 (Min-Max)</h4>
+          <p style="margin:0 0 8px;">Rumus: <em>x&prime; = 1 + 4 &times; (x &minus; x<sub>min</sub>) / (x<sub>max</sub> &minus; x<sub>min</sub>)</em>. Hasil dibatasi antara 1 dan 5.</p>
+          <div class="table-wrap"><table class="clay-table"><thead><tr><th ${th}>Kode</th><th ${th}>Substitusi</th><th ${th}>x&prime;</th></tr></thead><tbody>${rows1}</tbody></table></div>
+
+          <h4 style="margin:18px 0 4px;">Langkah 2 &ndash; Faktor Weighted Product per kriteria</h4>
+          <p style="margin:0 0 8px;">Rumus: <em>x&prime;<sup>&plusmn;w</sup></em>. Kriteria <strong>Cost</strong> berpangkat negatif (&minus;w), kriteria <strong>Benefit</strong> berpangkat positif (+w). Bobot w diambil dari tabel di atas.</p>
+          <div class="table-wrap"><table class="clay-table"><thead><tr><th ${th}>Kode</th><th ${th}>Jenis</th><th ${th}>Perhitungan</th><th ${th}>Faktor</th></tr></thead><tbody>${rows2}</tbody></table></div>
+
+          <h4 style="margin:18px 0 4px;">Langkah 3 &ndash; Skor S (perkalian semua faktor)</h4>
+          <p style="margin:0;"><em>S = ${sProduct}</em><br><strong>S = ${fmtId(data.s_score, 4)}</strong></p>
+
+          <h4 style="margin:18px 0 4px;">Langkah 4 &ndash; Skor V (normalisasi terhadap S<sub>max</sub>)</h4>
+          <p style="margin:0;"><em>V = S / S<sub>max</sub> = ${fmtId(data.s_score, 4)} / ${fmtId(data.s_max, 4)}</em><br><strong>V = ${fmtId(data.v_score, 4)}</strong></p>
+
+          <h4 style="margin:18px 0 4px;">Langkah 5 &ndash; Keputusan metode WP</h4>
+          <p style="margin:0;">Jika V &lt; &theta; (${fmtId(data.theta, 4)}), maka risiko tinggi.<br>
+          ${fmtId(data.v_score, 4)} ${wpHigh ? "&lt;" : "&ge;"} ${fmtId(data.theta, 4)} &rarr; <strong>${data.wp_category}</strong></p>
+
+          <h4 style="margin:18px 0 4px;">Langkah 6 &ndash; Keputusan metode Random Forest</h4>
+          <p style="margin:0;">Sepuluh nilai x&prime; dari Langkah 1 dimasukkan ke model Random Forest (50 pohon keputusan). Probabilitas risiko tinggi P adalah rata-rata suara seluruh pohon. Jika P &ge; ${fmtId(data.rf_threshold, 2)}, maka risiko tinggi.<br>
+          P = ${fmtId(data.p_rf, 4)} (${fmtId(data.p_rf_pct, 1)}%) ${rfHigh ? "&ge;" : "&lt;"} ${fmtId(data.rf_threshold, 2)} &rarr; <strong>${data.rf_category}</strong></p>
+
+          <h4 style="margin:18px 0 4px;">Langkah 7 &ndash; Kategori akhir</h4>
+          <p style="margin:0;">Hasil akhir <strong>Risiko Tinggi</strong> bila salah satu metode (WP atau RF) menyatakan risiko tinggi, untuk mencegah kasus berisiko lolos dari skrining (false negative).<br>
+          WP: ${data.wp_category} &nbsp;|&nbsp; RF: ${data.rf_category} &rarr; <strong>${data.final_category}</strong></p>
+
+          <h4 style="margin:18px 0 4px;">Catatan &ndash; Kontribusi penalti (3 faktor utama)</h4>
+          <p style="margin:0;">Penalti tiap kriteria = w &times; ln(x&prime;) untuk Cost, atau w &times; ln(5 / x&prime;) untuk Benefit. Persentase kontribusi = penalti kriteria / total penalti seluruh kriteria. Tiga penalti terbesar ditampilkan pada bagian &ldquo;3 Faktor Paling Memperburuk Skor Risiko&rdquo;.</p>
+        `;
+      }
+
       function renderResult(data) {
         const isHigh = data.final_category === "Risiko Tinggi";
         resultPlaceholder.classList.add("hidden");
@@ -369,6 +439,9 @@
           `;
           breakdownTbody.appendChild(tr);
         }
+
+        renderCalculation(data);
+        calcSection.classList.remove("hidden");
       }
 
       form.addEventListener("submit", async (e) => {
@@ -410,6 +483,7 @@
         form.reset();
         clearAllErrors();
         resultContent.classList.add("hidden");
+        calcSection.classList.add("hidden");
         printBtn.classList.add("hidden");
         resultPlaceholder.classList.remove("hidden");
       });
